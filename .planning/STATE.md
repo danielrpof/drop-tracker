@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-06)
 Phase: 28 — Tags on Discord Notifications
 Plan: Not started
 Status: Ready to discuss
-Last activity: 2026-11-18 - Completed quick task 261118-krs: MusicBrainz 503 retry in httpclient.Do (issue 17 layer 1)
+Last activity: 2026-12-02 — Completed quick task 261031-qcd: Phase 999.1 slice (b) Terraform root module, deployed to Azure
 
 ## Performance Metrics
 
@@ -518,6 +518,7 @@ _Closed 2026-09-05: Phase 16 gap G-16-1 (n1-boot guard-adoption skip) — quick 
 | 261025-i7g | Phase 999.1 slice (a): Terraform bootstrap module (Azure remote state + GitHub OIDC managed identity), applied and state migrated | 2026-10-30 | 67b1bec | [261025-i7g-bootstrap-terraform-module-for-azure-rem](./quick/261025-i7g-bootstrap-terraform-module-for-azure-rem/) |
 | 38 | Fix trivy-fs: bump transitive web deps body-parser, systeminformation, undici for HIGH CVEs | 2026-10-31 | d000201 | — |
 | 261118-krs | MusicBrainz 503 retry in httpclient.Do (issue 17 layer 1) | 2026-11-18 | f45f7c3 | [261118-krs-musicbrainz-503-retry-in-httpclient-do-i](./quick/261118-krs-musicbrainz-503-retry-in-httpclient-do-i/) |
+| 261031-qcd | Phase 999.1 slice (b): Terraform root module (Container App, Postgres B1ms, budget) in canadacentral, deployed with Discord alerts; $20 credit budget in bootstrap | 2026-12-02 | pending | [261031-qcd-terraform-root-module-for-azure-deploy](./quick/261031-qcd-terraform-root-module-for-azure-deploy/) |
 
 ### Roadmap Evolution
 
