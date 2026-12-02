@@ -9,6 +9,11 @@ variable "location" {
   default     = "eastus2"
 }
 
+variable "budget_alert_email" {
+  type        = string
+  description = "Address that receives the credit-spend alert."
+}
+
 variable "github_sub_prefix" {
   type        = string
   description = "Start of GitHub's OIDC subject for this repo; see `gh api repos/{owner}/{repo}/actions/oidc/customization/sub`."
