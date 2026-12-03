@@ -41,6 +41,9 @@ const (
 	emojiDeluxeChange = "\U0001F4BF" // 💿
 )
 
+// Fixed "Type" field values for the guest_feature embed.
+const typeLabelGuestFeature = "Guest Feature"
+
 // Discord's documented embed limits (05-RESEARCH.md Code Examples): a title
 // over 256 runes or a field value over 1024 runes causes Discord to reject
 // the whole request outright, silently dropping a real notification -- this
@@ -88,15 +91,13 @@ func formatNewRelease(ev sqlc.Event) discord.Embed {
 	if ev.ReleaseType != nil {
 		embed.Fields = appendField(embed.Fields, "Type", titleCaseReleaseType(*ev.ReleaseType))
 	}
-	if ev.CoverArtUrl != nil && *ev.CoverArtUrl != "" {
-		embed.Thumbnail = &discord.EmbedImage{URL: *ev.CoverArtUrl}
-	}
+	embed.Thumbnail = coverThumbnail(ev)
 	return embed
 }
 
-// formatGuestFeature builds NTFY-02's embed: title, the primary credited
-// artist from the row's own snapshot (D-02 -- no full artist-credit
-// re-fetch), and a link to the recording on MusicBrainz.
+// formatGuestFeature builds NTFY-02's embed: Artist is the host's primary
+// credit, Featuring the watched artist when it differs, plus release date,
+// type and cover art, linked to the MusicBrainz recording.
 func formatGuestFeature(ev sqlc.Event) discord.Embed {
 	embed := discord.Embed{
 		Title: truncateRunes(emojiGuestFeature+" "+ev.Title, titleLimit),
@@ -104,7 +105,30 @@ func formatGuestFeature(ev sqlc.Event) discord.Embed {
 		URL:   eventURL(ev),
 	}
 	embed.Fields = appendField(embed.Fields, "Artist", ev.ArtistName)
+	embed.Fields = appendField(embed.Fields, "Featuring", featuringValue(ev))
+	if ev.ReleaseDate != nil {
+		embed.Fields = appendField(embed.Fields, "Release Date", *ev.ReleaseDate)
+	}
+	embed.Fields = appendField(embed.Fields, "Type", typeLabelGuestFeature)
+	embed.Thumbnail = coverThumbnail(ev)
 	return embed
+}
+
+// featuringValue returns "" (so appendField omits the field) when the watched
+// artist is unknown or already the primary credit.
+func featuringValue(ev sqlc.Event) string {
+	if ev.WatchedArtistName == nil || *ev.WatchedArtistName == "" || *ev.WatchedArtistName == ev.ArtistName {
+		return ""
+	}
+	return *ev.WatchedArtistName
+}
+
+// coverThumbnail returns the cover-art thumbnail, or nil when there is none.
+func coverThumbnail(ev sqlc.Event) *discord.EmbedImage {
+	if ev.CoverArtUrl == nil || *ev.CoverArtUrl == "" {
+		return nil
+	}
+	return &discord.EmbedImage{URL: *ev.CoverArtUrl}
 }
 
 // formatDeluxeChange builds NTFY-03's embed: title, the old-to-new
@@ -116,9 +140,7 @@ func formatDeluxeChange(ev sqlc.Event) discord.Embed {
 		URL:   eventURL(ev),
 	}
 	embed.Fields = appendField(embed.Fields, "Tracks", tracksFieldValue(ev.PreviousTrackCount, ev.TrackCount))
-	if ev.CoverArtUrl != nil && *ev.CoverArtUrl != "" {
-		embed.Thumbnail = &discord.EmbedImage{URL: *ev.CoverArtUrl}
-	}
+	embed.Thumbnail = coverThumbnail(ev)
 	return embed
 }
 

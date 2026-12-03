@@ -8,11 +8,13 @@ package notifier
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/danielrpof/drop-tracker/internal/db/sqlc"
+	"github.com/danielrpof/drop-tracker/internal/discord"
 )
 
 func strPtr(s string) *string { return &s }
@@ -128,11 +130,15 @@ func TestFormatEmbed_NewRelease_Deezer(t *testing.T) {
 
 func TestFormatEmbed_GuestFeature(t *testing.T) {
 	ev := sqlc.Event{
-		Source:     sourceMusicBrainz,
-		EventType:  eventTypeGuestFeature,
-		ExternalID: "rec-mbid-1",
-		Title:      "Feature Track",
-		ArtistName: "Primary Artist",
+		Source:            sourceMusicBrainz,
+		EventType:         eventTypeGuestFeature,
+		ExternalID:        "rec-mbid-1",
+		Title:             "Feature Track",
+		ArtistName:        "Drake",
+		WatchedArtistName: strPtr("Rauw Alejandro"),
+		ReleaseDate:       strPtr("2024-05-01"),
+		CoverArtUrl:       strPtr("https://coverartarchive.org/release/rel-1/front"),
+		ReleaseType:       strPtr("single"),
 	}
 	embed := formatEmbed(ev)
 
@@ -143,8 +149,83 @@ func TestFormatEmbed_GuestFeature(t *testing.T) {
 	if embed.URL != wantURL {
 		t.Errorf("URL = %q, want %q", embed.URL, wantURL)
 	}
-	if len(embed.Fields) != 1 || embed.Fields[0].Name != "Artist" || embed.Fields[0].Value != "Primary Artist" {
-		t.Errorf("Fields = %+v, want exactly one Artist=%q field (D-02: no full artist-credit fetch)", embed.Fields, "Primary Artist")
+	if embed.Thumbnail == nil || embed.Thumbnail.URL != *ev.CoverArtUrl {
+		t.Errorf("Thumbnail = %v, want %q", embed.Thumbnail, *ev.CoverArtUrl)
+	}
+	want := []discord.EmbedField{
+		{Name: "Artist", Value: "Drake"},
+		{Name: "Featuring", Value: "Rauw Alejandro"},
+		{Name: "Release Date", Value: "2024-05-01"},
+		{Name: "Type", Value: "Guest Feature"},
+	}
+	if !slices.Equal(embed.Fields, want) {
+		t.Errorf("Fields = %+v, want %+v", embed.Fields, want)
+	}
+}
+
+func TestFormatEmbed_GuestFeature_FeaturingOmitted(t *testing.T) {
+	tests := []struct {
+		name    string
+		watched *string
+	}{
+		{"nil", nil},
+		{"empty", strPtr("")},
+		{"equal to artist", strPtr("Drake")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			embed := formatEmbed(sqlc.Event{
+				Source:            sourceMusicBrainz,
+				EventType:         eventTypeGuestFeature,
+				ExternalID:        "rec-1",
+				Title:             "Track",
+				ArtistName:        "Drake",
+				WatchedArtistName: tt.watched,
+				ReleaseDate:       strPtr("2024-05-01"),
+			})
+			want := []discord.EmbedField{
+				{Name: "Artist", Value: "Drake"},
+				{Name: "Release Date", Value: "2024-05-01"},
+				{Name: "Type", Value: "Guest Feature"},
+			}
+			if !slices.Equal(embed.Fields, want) {
+				t.Errorf("Fields = %+v, want %+v", embed.Fields, want)
+			}
+		})
+	}
+}
+
+func TestFormatEmbed_GuestFeature_OptionalFieldsAbsent(t *testing.T) {
+	tests := []struct {
+		name  string
+		cover *string
+	}{
+		{"nil cover", nil},
+		{"empty cover", strPtr("")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			embed := formatEmbed(sqlc.Event{
+				Source:            sourceMusicBrainz,
+				EventType:         eventTypeGuestFeature,
+				ExternalID:        "rec-1",
+				Title:             "Track",
+				ArtistName:        "Drake",
+				WatchedArtistName: strPtr("Rauw Alejandro"),
+				CoverArtUrl:       tt.cover,
+			})
+			want := []discord.EmbedField{
+				{Name: "Artist", Value: "Drake"},
+				{Name: "Featuring", Value: "Rauw Alejandro"},
+				{Name: "Type", Value: "Guest Feature"},
+			}
+			if !slices.Equal(embed.Fields, want) {
+				t.Errorf("Fields = %+v, want %+v", embed.Fields, want)
+			}
+			if embed.Thumbnail != nil {
+				t.Errorf("Thumbnail = %v, want nil", embed.Thumbnail)
+			}
+		})
 	}
 }
 
@@ -337,34 +418,59 @@ func TestFormatEmbed_TitleExactly256Runes_RoundTripsUnchanged(t *testing.T) {
 }
 
 // TestFormatEmbed_WorstCaseFullyPopulatedEmbed_StaysUnderDiscordTotalBudget
-// closes the second backstop-tier truth from 05-02-PLAN.md: per-field
-// truncation (256-rune title + up to three 1024-rune fields) must keep a
-// fully-populated new_release embed's total character count under
-// Discord's documented ~6000-character per-embed budget. This codebase
-// never sets Description/Footer/Author, so Title + Fields(Name+Value) is
-// the complete budget surface.
+// checks each event type's fully-populated embed stays within Discord's
+// ~6000-rune per-embed budget (Title + Fields name/value is the whole
+// surface here) and every field value within 1024 runes.
 func TestFormatEmbed_WorstCaseFullyPopulatedEmbed_StaysUnderDiscordTotalBudget(t *testing.T) {
 	const discordEmbedTotalBudget = 6000
 
-	ev := sqlc.Event{
-		Source:      sourceMusicBrainz,
-		EventType:   eventTypeNewRelease,
-		ExternalID:  "rg-1",
-		Title:       strings.Repeat("a", 300),  // truncates to titleLimit (256)
-		ArtistName:  strings.Repeat("b", 1100), // truncates to fieldValueLimit (1024)
-		ReleaseDate: strPtr(strings.Repeat("c", 1100)),
-		ReleaseType: strPtr(strings.Repeat("d", 1100)),
+	tests := []struct {
+		name string
+		ev   sqlc.Event
+	}{
+		{
+			name: "new_release",
+			ev: sqlc.Event{
+				Source:      sourceMusicBrainz,
+				EventType:   eventTypeNewRelease,
+				ExternalID:  "rg-1",
+				Title:       strings.Repeat("a", 300),  // truncates to titleLimit (256)
+				ArtistName:  strings.Repeat("b", 1100), // truncates to fieldValueLimit (1024)
+				ReleaseDate: strPtr(strings.Repeat("c", 1100)),
+				ReleaseType: strPtr(strings.Repeat("d", 1100)),
+			},
+		},
+		{
+			name: "guest_feature",
+			ev: sqlc.Event{
+				Source:            sourceMusicBrainz,
+				EventType:         eventTypeGuestFeature,
+				ExternalID:        "rec-1",
+				Title:             strings.Repeat("a", 300),
+				ArtistName:        strings.Repeat("b", 1100),
+				WatchedArtistName: strPtr(strings.Repeat("c", 1100)),
+				ReleaseDate:       strPtr(strings.Repeat("d", 1100)),
+			},
+		},
 	}
-	embed := formatEmbed(ev)
 
-	total := utf8.RuneCountInString(embed.Title)
-	for _, f := range embed.Fields {
-		total += utf8.RuneCountInString(f.Name) + utf8.RuneCountInString(f.Value)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			embed := formatEmbed(tt.ev)
 
-	if total > discordEmbedTotalBudget {
-		t.Fatalf("worst-case fully-populated embed totals %d runes across title+fields, want <= %d (Discord's documented per-embed budget)",
-			total, discordEmbedTotalBudget)
+			total := utf8.RuneCountInString(embed.Title)
+			for _, f := range embed.Fields {
+				if n := utf8.RuneCountInString(f.Value); n > fieldValueLimit {
+					t.Errorf("field %q value = %d runes, want <= %d", f.Name, n, fieldValueLimit)
+				}
+				total += utf8.RuneCountInString(f.Name) + utf8.RuneCountInString(f.Value)
+			}
+
+			if total > discordEmbedTotalBudget {
+				t.Fatalf("worst-case fully-populated embed totals %d runes across title+fields, want <= %d (Discord's documented per-embed budget)",
+					total, discordEmbedTotalBudget)
+			}
+		})
 	}
 }
 
