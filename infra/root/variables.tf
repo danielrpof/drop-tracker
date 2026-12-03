@@ -11,8 +11,7 @@ variable "location" {
 
 variable "image_tag" {
   type        = string
-  description = "Tag of ghcr.io/danielrpof/drop-tracker to run."
-  default     = "v1.17.0"
+  description = "Tag of ghcr.io/danielrpof/drop-tracker to run; CI passes the released tag, manual applies must pass -var image_tag=vX.Y.Z."
 }
 
 variable "discord_webhook_url" {
