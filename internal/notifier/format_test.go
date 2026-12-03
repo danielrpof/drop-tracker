@@ -252,12 +252,13 @@ func TestFormatEmbed_DeluxeChange_BothCountsPresent(t *testing.T) {
 	if embed.Thumbnail == nil || embed.Thumbnail.URL != *ev.CoverArtUrl {
 		t.Errorf("Thumbnail = %v, want %q", embed.Thumbnail, *ev.CoverArtUrl)
 	}
-	if len(embed.Fields) != 1 || embed.Fields[0].Name != "Tracks" {
-		t.Fatalf("Fields = %+v, want exactly one Tracks field", embed.Fields)
+	want := []discord.EmbedField{
+		{Name: "Artist", Value: "Test Artist"},
+		{Name: "Tracks", Value: "12 → 18 tracks"},
+		{Name: "Type", Value: "Deluxe / Tracklist Change"},
 	}
-	tracks := embed.Fields[0].Value
-	if !strings.Contains(tracks, "12") || !strings.Contains(tracks, "18") {
-		t.Errorf("Tracks field = %q, want it to contain both 12 and 18", tracks)
+	if !slices.Equal(embed.Fields, want) {
+		t.Errorf("Fields = %+v, want %+v", embed.Fields, want)
 	}
 }
 
@@ -281,14 +282,16 @@ func TestFormatEmbed_DeluxeChange_NilPreviousTrackCount(t *testing.T) {
 			embed.ok = true
 		}()
 		e := formatEmbed(ev)
-		if len(e.Fields) != 1 || e.Fields[0].Name != "Tracks" {
-			t.Fatalf("Fields = %+v, want exactly one Tracks field", e.Fields)
+		want := []discord.EmbedField{
+			{Name: "Artist", Value: "Test Artist"},
+			{Name: "Tracks", Value: "18 tracks"},
+			{Name: "Type", Value: "Deluxe / Tracklist Change"},
 		}
-		if e.Fields[0].Value != "18 tracks" {
-			t.Errorf("Tracks field = %q, want %q (current count alone, no arrow)", e.Fields[0].Value, "18 tracks")
+		if !slices.Equal(e.Fields, want) {
+			t.Fatalf("Fields = %+v, want %+v (current count alone, no arrow)", e.Fields, want)
 		}
-		if strings.Contains(e.Fields[0].Value, "→") {
-			t.Errorf("Tracks field = %q, must not contain an arrow when there is no previous count", e.Fields[0].Value)
+		if strings.Contains(e.Fields[1].Value, "→") {
+			t.Errorf("Tracks field = %q, must not contain an arrow when there is no previous count", e.Fields[1].Value)
 		}
 	}()
 	if !embed.ok {
@@ -305,8 +308,12 @@ func TestFormatEmbed_DeluxeChange_NilBothCounts(t *testing.T) {
 		ArtistName: "Test Artist",
 	}
 	embed := formatEmbed(ev)
-	if len(embed.Fields) != 0 {
-		t.Fatalf("Fields = %+v, want none (both counts nil -- the field must be omitted entirely, never an empty Value)", embed.Fields)
+	want := []discord.EmbedField{
+		{Name: "Artist", Value: "Test Artist"},
+		{Name: "Type", Value: "Deluxe / Tracklist Change"},
+	}
+	if !slices.Equal(embed.Fields, want) {
+		t.Fatalf("Fields = %+v, want %+v (both counts nil -- Tracks must be omitted entirely, never an empty Value)", embed.Fields, want)
 	}
 }
 
@@ -450,6 +457,18 @@ func TestFormatEmbed_WorstCaseFullyPopulatedEmbed_StaysUnderDiscordTotalBudget(t
 				ArtistName:        strings.Repeat("b", 1100),
 				WatchedArtistName: strPtr(strings.Repeat("c", 1100)),
 				ReleaseDate:       strPtr(strings.Repeat("d", 1100)),
+			},
+		},
+		{
+			name: "deluxe_change",
+			ev: sqlc.Event{
+				Source:             sourceMusicBrainz,
+				EventType:          eventTypeDeluxeChange,
+				ExternalID:         "rel-1",
+				Title:              strings.Repeat("a", 300),
+				ArtistName:         strings.Repeat("b", 1100),
+				PreviousTrackCount: i32Ptr(12),
+				TrackCount:         i32Ptr(18),
 			},
 		},
 	}

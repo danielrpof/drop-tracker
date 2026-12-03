@@ -41,8 +41,11 @@ const (
 	emojiDeluxeChange = "\U0001F4BF" // 💿
 )
 
-// Fixed "Type" field values for the guest_feature embed.
-const typeLabelGuestFeature = "Guest Feature"
+// Fixed "Type" field values for the guest_feature and deluxe_change embeds.
+const (
+	typeLabelGuestFeature = "Guest Feature"
+	typeLabelDeluxeChange = "Deluxe / Tracklist Change"
+)
 
 // Discord's documented embed limits (05-RESEARCH.md Code Examples): a title
 // over 256 runes or a field value over 1024 runes causes Discord to reject
@@ -131,15 +134,18 @@ func coverThumbnail(ev sqlc.Event) *discord.EmbedImage {
 	return &discord.EmbedImage{URL: *ev.CoverArtUrl}
 }
 
-// formatDeluxeChange builds NTFY-03's embed: title, the old-to-new
-// track-count delta, and a link to the winning release on MusicBrainz.
+// formatDeluxeChange builds NTFY-03's embed: title, artist, the old-to-new
+// track-count delta, type and cover art, linked to the winning release on
+// MusicBrainz.
 func formatDeluxeChange(ev sqlc.Event) discord.Embed {
 	embed := discord.Embed{
 		Title: truncateRunes(emojiDeluxeChange+" "+ev.Title, titleLimit),
 		Color: colorDeluxeChange,
 		URL:   eventURL(ev),
 	}
+	embed.Fields = appendField(embed.Fields, "Artist", ev.ArtistName)
 	embed.Fields = appendField(embed.Fields, "Tracks", tracksFieldValue(ev.PreviousTrackCount, ev.TrackCount))
+	embed.Fields = appendField(embed.Fields, "Type", typeLabelDeluxeChange)
 	embed.Thumbnail = coverThumbnail(ev)
 	return embed
 }
