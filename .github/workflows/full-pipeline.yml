@@ -696,6 +696,9 @@ jobs:
     permissions:
       contents: write
       packages: write
+    outputs:
+      should_release: ${{ steps.version.outputs.should_release }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -725,6 +728,7 @@ jobs:
           fi
           echo "VERSION=$NEXT" >> "$GITHUB_ENV"
           echo "should_release=true" >> "$GITHUB_OUTPUT"
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
       - name: Download scanned image artifact
         if: steps.version.outputs.should_release == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -767,3 +771,82 @@ jobs:
           set -e
           git tag "$VERSION"
           git push origin "$VERSION"
+
+  deploy:
+    needs: [release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # No `environment:` key: the OIDC federated subject only matches plain jobs on main (infra/bootstrap/README.md).
+    concurrency:
+      group: deploy-azure
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/root
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check deploy inputs
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          BUDGET_ALERT_EMAIL: ${{ secrets.BUDGET_ALERT_EMAIL }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::release version is not vX.Y.Z"
+            exit 1
+          fi
+          for name in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID DISCORD_WEBHOOK_URL BUDGET_ALERT_EMAIL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty; refusing to deploy"
+              exit 1
+            fi
+          done
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Terraform init
+        run: terraform init -input=false
+      - name: Terraform plan
+        env:
+          TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_image_tag: ${{ needs.release.outputs.version }}
+          TF_VAR_discord_webhook_url: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+        run: terraform plan -input=false -out=tfplan
+      - name: "Guard: only the Container App image may change"
+        run: |
+          set -euo pipefail
+          CHANGES="$(terraform show -json tfplan | jq -c '[(.resource_changes // [])[] | select(.change.actions != ["no-op"]) | {address, actions: .change.actions}]')"
+          if [ -z "$CHANGES" ] || [ "$CHANGES" = "[]" ]; then
+            echo "::notice::plan has no changes"
+          else
+            jq -r '.[] | "\(.address) \(.actions | join(","))"' <<<"$CHANGES"
+          fi
+          OK="$(jq '. == [] or . == [{"address": "azurerm_container_app.main", "actions": ["update"]}]' <<<"$CHANGES" || true)"
+          if [ "$OK" != "true" ]; then
+            echo "::error::apply refused: the plan changes more than the Container App image"
+            exit 1
+          fi
+      - name: Terraform apply
+        run: terraform apply -input=false tfplan
