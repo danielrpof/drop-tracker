@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-06)
 Phase: 28 — Tags on Discord Notifications
 Plan: Not started
 Status: Ready to discuss
-Last activity: 2026-12-03 — Completed quick task 261203-ho8: Enrich guest_feature and deluxe_change Discord embeds
+Last activity: 2026-12-03 — Completed quick task 261203-jxn: Automate Azure deploy in CI after release
 
 ## Performance Metrics
 
@@ -520,6 +520,7 @@ _Closed 2026-09-05: Phase 16 gap G-16-1 (n1-boot guard-adoption skip) — quick 
 | 261118-krs | MusicBrainz 503 retry in httpclient.Do (issue 17 layer 1) | 2026-11-18 | f45f7c3 | [261118-krs-musicbrainz-503-retry-in-httpclient-do-i](./quick/261118-krs-musicbrainz-503-retry-in-httpclient-do-i/) |
 | 261031-qcd | Phase 999.1 slice (b): Terraform root module (Container App, Postgres B1ms, budget) in canadacentral, deployed with Discord alerts; $20 credit budget in bootstrap | 2026-12-02 | pending | [261031-qcd-terraform-root-module-for-azure-deploy](./quick/261031-qcd-terraform-root-module-for-azure-deploy/) |
 | 261203-ho8 | Enrich guest_feature and deluxe_change Discord embeds (Featuring, date, type, cover art; deluxe Artist + type) | 2026-12-03 | 6b5da45 | [261203-ho8-enrich-guest-feature-and-deluxe-change-d](./quick/261203-ho8-enrich-guest-feature-and-deluxe-change-d/) |
+| 261203-jxn | CI deploy job: guarded terraform apply to Azure after each release, smoke test, image_tag now required | 2026-12-03 | 0a3985a | [261203-jxn-automate-azure-deploy-in-ci-after-releas](./quick/261203-jxn-automate-azure-deploy-in-ci-after-releas/) |
 
 ### Roadmap Evolution
 
