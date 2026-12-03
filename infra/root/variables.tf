@@ -12,7 +12,7 @@ variable "location" {
 variable "image_tag" {
   type        = string
   description = "Tag of ghcr.io/danielrpof/drop-tracker to run."
-  default     = "v1.16.2"
+  default     = "v1.17.0"
 }
 
 variable "discord_webhook_url" {
