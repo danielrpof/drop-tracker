@@ -850,3 +850,39 @@ jobs:
           fi
       - name: Terraform apply
         run: terraform apply -input=false tfplan
+      # The Container App may still be rolling over to the new revision.
+      - name: Wait for the new revision to be healthy
+        env:
+          AZURE_EXTENSION_USE_DYNAMIC_INSTALL: yes_without_prompt
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/danielrpof/drop-tracker:$VERSION"
+          for i in $(seq 1 30); do
+            HEALTH="$(az containerapp revision list -n ca-droptracker -g rg-droptracker --query "[?properties.active && properties.template.containers[0].image=='$IMAGE'].properties.healthState | [0]" -o tsv 2>/dev/null || true)"
+            echo "attempt $i: healthState=${HEALTH:-<none>}"
+            if [ "$HEALTH" = "Healthy" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          az containerapp revision list -n ca-droptracker -g rg-droptracker -o table
+          echo "::error::no active Healthy revision running $IMAGE after about 5 minutes"
+          exit 1
+      - name: Check /ready on the public URL
+        run: |
+          set -euo pipefail
+          APP_URL="$(terraform output -raw app_url)"
+          CODE=""
+          BODY=""
+          for i in $(seq 1 12); do
+            OUT="$(curl -sS --max-time 10 -w '\n%{http_code}' "$APP_URL/ready" 2>/dev/null || true)"
+            CODE="${OUT##*$'\n'}"
+            BODY="${OUT%$'\n'*}"
+            echo "attempt $i: status=${CODE:-<none>}"
+            if [ "$CODE" = "200" ] && [[ "$BODY" == *'"status":"ready"'* ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::/ready did not report ready; last status=${CODE:-<none>} body=$BODY"
+          exit 1

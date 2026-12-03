@@ -25,3 +25,5 @@ State lives in blob `bootstrap/terraform.tfstate`; other modules use their own `
 - A managed identity replaces an app registration because the university tenant denied service-principal and credential writes.
 - The OIDC subject uses GitHub's immutable-ID prefix (`gh api repos/{owner}/{repo}/actions/oidc/customization/sub`). If a login fails, Azure prints the subject it received.
 - State holds secrets (storage keys). Never commit `*.tfstate*`, `tfplan` or `*.tfvars`.
+- The `deploy` job in `.github/workflows/full-pipeline.yml` logs in as this identity after each release and applies `infra/root` with the released tag. It must stay free of a GitHub deployment environment, because the federated subject only matches plain jobs on `main`.
+- A manual `infra/root` apply must pass `-var image_tag=vX.Y.Z`. The variable has no default, so a stale tag can't roll production back.
