@@ -553,6 +553,78 @@ jobs:
           docker rm -f drop-tracker-n1 >/dev/null 2>&1 || true
           docker rm -f drop-tracker-n1-pg >/dev/null 2>&1 || true
 
+  # Gate and Discord are unset and POLL_INTERVAL outlasts the run, so the app
+  # makes no external calls. Not in build-scan's needs: runner noise must not block releases.
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Start Postgres
+        run: make db-up
+      - name: Build server
+        run: make build
+      - name: Start server
+        env:
+          DATABASE_URL: postgres://drop_tracker:drop_tracker@localhost:5432/drop_tracker?sslmode=disable
+          HTTP_PORT: "8080"
+          POLL_INTERVAL: 24h
+        run: nohup ./bin/server > server.log 2>&1 &
+      - name: Wait for ready
+        run: |
+          set -e
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/ready >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::server never became ready" >&2
+          cat server.log
+          exit 1
+      - name: Set up k6
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: '2.4.0'
+      - name: Run k6 smoke profile
+        uses: grafana/run-k6-action@54385d2a25c222a08b4a3aec6b653b8fb370a1ed # v1.6.0
+        with:
+          path: test/load/smoke.js
+          flags: --no-usage-report --summary-export=k6-summary.json -e PROFILE=smoke -e BASE_URL=http://localhost:8080
+          disable-analytics: true
+          cloud-comment-on-pr: false
+      - name: Assert no outbound activity
+        run: |
+          set -e
+          test -s server.log
+          if OFFENDING="$(grep -nE 'poll cycle complete|poll result|artist art match failed|artist art backfill: match failed' server.log)"; then
+            echo "::error::server.log shows poll or art-match activity during the load test" >&2
+            printf '%s\n' "$OFFENDING"
+            exit 1
+          fi
+          echo "OK: no poll or art-match activity"
+      - name: Upload k6 summary and server log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: k6-smoke-summary
+          path: |
+            k6-summary.json
+            server.log
+          retention-days: 14
+      - name: Teardown
+        if: always()
+        run: |
+          pkill -f bin/server || true
+          make db-down || true
+
   build-scan:
     # frontend-test was created report-only in Phase 8 specifically so this
     # phase would only have to make it blocking (08-CONTEXT.md D-04;
