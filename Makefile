@@ -1,4 +1,4 @@
-.PHONY: build run test test-short test-integration coverage-report coverage-gate sqlc sqlc-check sqlc-version-check db-up db-down hooks web
+.PHONY: build run test test-short test-integration coverage-report coverage-gate sqlc sqlc-check sqlc-version-check db-up db-down hooks web load-test
 
 # Must stay in lockstep with docker-compose.yml's published port -- see the
 # comment there. Pointing this at a port another project already holds does
@@ -149,3 +149,12 @@ web:
 hooks:
 	$(PYTHON) -m pip install --user --upgrade pre-commit
 	$(PYTHON) -m pre_commit install --install-hooks
+
+K6 ?= k6
+PROFILE ?= smoke
+BASE_URL ?= http://localhost:8080
+
+# Script goes in on stdin so K6 can be a native k6 or `docker run --rm -i grafana/k6:2.4.0`.
+# Assumes the app is already running with the passphrase gate off.
+load-test:
+	$(K6) run --no-usage-report -e PROFILE=$(PROFILE) -e BASE_URL=$(BASE_URL) - < test/load/smoke.js

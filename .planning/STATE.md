@@ -5,11 +5,11 @@ milestone_name: Watchlist Organization
 current_phase: 28
 current_phase_name: Tags on Discord Notifications
 status: planning
-stopped_at: "Issue 17 layer 1 done (quick 261118-krs); next is Phase 28"
-last_updated: "2026-11-18T20:17:36.449Z"
-last_activity: 2026-11-18
+stopped_at: Issue 17 layer 1 done (quick 261118-krs); next is Phase 28
+last_updated: "2026-12-28T21:34:27.964Z"
+last_activity: 2026-12-03
 last_activity_desc: Phase 27 deferred after grilling + spike 001; issue
-state_head: f45f7c3c41903646d5565734b6f5cf452c69f932
+state_head: 95895a797983684ebd3edd7e15c6bbb0f869a93f
 progress:
   total_phases: 5
   completed_phases: 3
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-06)
 Phase: 28 — Tags on Discord Notifications
 Plan: Not started
 Status: Ready to discuss
-Last activity: 2026-12-03 — Completed quick task 261203-jxn: Automate Azure deploy in CI after release
+Last activity: 2026-12-28 — Completed quick task 261228-mby: Add k6 load/smoke tests with CI job, make target, README
 
 ## Performance Metrics
 
@@ -521,6 +521,7 @@ _Closed 2026-09-05: Phase 16 gap G-16-1 (n1-boot guard-adoption skip) — quick 
 | 261031-qcd | Phase 999.1 slice (b): Terraform root module (Container App, Postgres B1ms, budget) in canadacentral, deployed with Discord alerts; $20 credit budget in bootstrap | 2026-12-02 | pending | [261031-qcd-terraform-root-module-for-azure-deploy](./quick/261031-qcd-terraform-root-module-for-azure-deploy/) |
 | 261203-ho8 | Enrich guest_feature and deluxe_change Discord embeds (Featuring, date, type, cover art; deluxe Artist + type) | 2026-12-03 | 6b5da45 | [261203-ho8-enrich-guest-feature-and-deluxe-change-d](./quick/261203-ho8-enrich-guest-feature-and-deluxe-change-d/) |
 | 261203-jxn | CI deploy job: guarded terraform apply to Azure after each release, smoke test, image_tag now required | 2026-12-03 | 0a3985a | [261203-jxn-automate-azure-deploy-in-ci-after-releas](./quick/261203-jxn-automate-azure-deploy-in-ci-after-releas/) |
+| 261228-mby | Add k6 load/smoke tests with CI job, make target, README | 2026-12-28 | 95895a7 | [261228-mby-add-k6-load-smoke-tests-with-ci-job-make](./quick/261228-mby-add-k6-load-smoke-tests-with-ci-job-make/) |
 
 ### Roadmap Evolution
 
