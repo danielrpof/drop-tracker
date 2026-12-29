@@ -44,6 +44,11 @@ type Event struct {
 	WatchedArtistName  *string            `json:"watched_artist_name"`
 }
 
+type EventArtist struct {
+	ArtistID int64 `json:"artist_id"`
+	EventID  int64 `json:"event_id"`
+}
+
 type NotificationSetting struct {
 	ID               int32              `json:"id"`
 	DigestEnabled    bool               `json:"digest_enabled"`

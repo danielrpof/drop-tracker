@@ -206,6 +206,36 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const linkEventArtist = `-- name: LinkEventArtist :exec
+INSERT INTO event_artists (artist_id, event_id)
+SELECT $1::bigint, e.id
+FROM events e
+WHERE e.event_type = $2
+  AND e.source = $3
+  AND e.external_id = $4
+  AND e.artist_id <> $1::bigint
+ON CONFLICT DO NOTHING
+`
+
+type LinkEventArtistParams struct {
+	ArtistID   int64  `json:"artist_id"`
+	EventType  string `json:"event_type"`
+	Source     string `json:"source"`
+	ExternalID string `json:"external_id"`
+}
+
+// Credits artist_id with an event first recorded under another artist (ADR
+// 0005). A no-op for the event's own artist or an existing link.
+func (q *Queries) LinkEventArtist(ctx context.Context, arg LinkEventArtistParams) error {
+	_, err := q.db.Exec(ctx, linkEventArtist,
+		arg.ArtistID,
+		arg.EventType,
+		arg.Source,
+		arg.ExternalID,
+	)
+	return err
+}
+
 const listEvents = `-- name: ListEvents :many
 SELECT id, artist_id, source, event_type, external_id, release_group_mbid,
        title, artist_name, watched_artist_name, release_date, cover_art_url,
