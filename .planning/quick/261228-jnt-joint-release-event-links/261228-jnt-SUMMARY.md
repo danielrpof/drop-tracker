@@ -11,7 +11,7 @@ key-files:
 key-decisions:
   - "event_artists link table; events_dedup_key unchanged for N-1 rollback (ADR 0005)"
 requirements-completed: [QUICK-261228-jnt]
-commits: 1
+commits: 2
 ---
 
 # Quick Task 261228-jnt Summary
@@ -23,14 +23,12 @@ with one event and one alert. Code commit: `7d9024a`.
 
 - New tests failed before the change and pass after it.
 - `main`'s detection and notifier tests pass against the 000013 schema (N-1 stand-in).
-- vet, golangci-lint, migration-check and sqlc regeneration clean; coverage 90.72%.
-- Full race suite: two failures. The schema version constant was fixed and `internal/db`
-  re-run green. `TestPoller_RunDeezerCycle_RecordsNewRelease` is a pre-existing flake; the
-  poller package passed 3 times in its own database.
+- vet, golangci-lint, migration-check and sqlc regeneration clean.
+- Full race suite green (25 packages), coverage 90.67%.
+- `TestPoller_RunDeezerCycle_RecordsNewRelease` was a pre-existing flake (Deezer ids 1 and 2
+  shared with `internal/detection` tests); it now uses its own ids.
 
 ## Follow-ups
 
-- That poller test and `internal/detection/deezer_test.go` both use Deezer album id 1 in
-  the shared fixture, so they collide when run concurrently.
 - History lists and filters a joint release under its first artist only.
 - Release dates are still write-once; upstream date corrections are ignored.
