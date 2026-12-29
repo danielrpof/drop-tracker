@@ -522,6 +522,7 @@ _Closed 2026-09-05: Phase 16 gap G-16-1 (n1-boot guard-adoption skip) — quick 
 | 261203-ho8 | Enrich guest_feature and deluxe_change Discord embeds (Featuring, date, type, cover art; deluxe Artist + type) | 2026-12-03 | 6b5da45 | [261203-ho8-enrich-guest-feature-and-deluxe-change-d](./quick/261203-ho8-enrich-guest-feature-and-deluxe-change-d/) |
 | 261203-jxn | CI deploy job: guarded terraform apply to Azure after each release, smoke test, image_tag now required | 2026-12-03 | 0a3985a | [261203-jxn-automate-azure-deploy-in-ci-after-releas](./quick/261203-jxn-automate-azure-deploy-in-ci-after-releas/) |
 | 261228-mby | Add k6 load/smoke tests with CI job, make target, README | 2026-12-28 | 95895a7 | [261228-mby-add-k6-load-smoke-tests-with-ci-job-make](./quick/261228-mby-add-k6-load-smoke-tests-with-ci-job-make/) |
+| 261228-jnt | Joint releases count toward every watched artist's latest release date via event_artists links (ADR 0005) | 2026-12-28 | 7d9024a | [261228-jnt-joint-release-event-links](./quick/261228-jnt-joint-release-event-links/) |
 
 ### Roadmap Evolution
 
