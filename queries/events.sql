@@ -22,6 +22,18 @@ INSERT INTO events (
 )
 ON CONFLICT (event_type, source, external_id) DO NOTHING;
 
+-- name: LinkEventArtist :exec
+-- Credits artist_id with an event first recorded under another artist (ADR
+-- 0005). A no-op for the event's own artist or an existing link.
+INSERT INTO event_artists (artist_id, event_id)
+SELECT sqlc.arg('artist_id')::bigint, e.id
+FROM events e
+WHERE e.event_type = sqlc.arg('event_type')
+  AND e.source = sqlc.arg('source')
+  AND e.external_id = sqlc.arg('external_id')
+  AND e.artist_id <> sqlc.arg('artist_id')::bigint
+ON CONFLICT DO NOTHING;
+
 -- name: ListExternalIDs :many
 -- Feeds the fresh-vs-seen diff (D-10): a Detector builds a
 -- map[string]struct{} from this result and skips any externally-fetched

@@ -1003,9 +1003,10 @@ func TestPoller_RunDeezerCycle_RecordsNewRelease(t *testing.T) {
 	entry := watchlist.Entry{ArtistID: artistID, MBID: mbid, Name: "Deezer Poller Integration Artist", DeezerID: deezerID("999"), ReleaseTypes: []string{"album", "single", "ep", "deluxe"}}
 	store := &stubStore{listFunc: func(ctx context.Context) ([]watchlist.Entry, error) { return []watchlist.Entry{entry}, nil }}
 	dz := &fakeAlbumSource{fn: func(ctx context.Context, artistID string, limit int) ([]deezer.Album, error) {
+		// Unique ids: internal/detection tests insert ids 1 and 2 into the same shared fixture.
 		return []deezer.Album{
-			{ID: 1, Title: "Album One", RecordType: "album"},
-			{ID: 2, Title: "Album Two", RecordType: "album"},
+			{ID: 988001, Title: "Album One", RecordType: "album"},
+			{ID: 988002, Title: "Album Two", RecordType: "album"},
 		}, nil
 	}}
 	recorder := detection.New(sqlc.New(pool), fakeRecordingSource{}, fakeReleaseDetailSource{})

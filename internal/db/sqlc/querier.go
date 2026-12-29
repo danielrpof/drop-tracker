@@ -112,6 +112,7 @@ type Querier interface {
 	// decides "upcoming" at the date's own precision against UTC today; malformed
 	// or placeholder dates (e.g. 0000-00-00) are skipped. Plain
 	// columns, not aggregates, so sqlc emits *string and no-release artists scan NULL.
+	// The UNION ALL adds joint releases recorded under another artist (ADR 0005).
 	GetWatchlistEntry(ctx context.Context, id int64) (GetWatchlistEntryRow, error)
 	// D-14's implicit seed-mode check, scoped per-source per D-15: zero
 	// existing event rows for this artist+source means seed mode.
@@ -147,6 +148,9 @@ type Querier interface {
 	// parameter keeps its number, and D-20's write-once guarantee applies to
 	// this column identically.
 	InsertEvent(ctx context.Context, arg InsertEventParams) (int64, error)
+	// Credits artist_id with an event first recorded under another artist (ADR
+	// 0005). A no-op for the event's own artist or an existing link.
+	LinkEventArtist(ctx context.Context, arg LinkEventArtistParams) error
 	// Phase 13 (bug #3, D-06/D-07/D-12, grilling round Q4): the artists a
 	// backfill sweep must visit. Three halves make up this scope decision:
 	//   - a NULL image_url is D-07's sweep predicate -- only artists with no
@@ -243,6 +247,7 @@ type Querier interface {
 	// decides "upcoming" at the date's own precision against UTC today; malformed
 	// or placeholder dates (e.g. 0000-00-00) are skipped. Plain
 	// columns, not aggregates, so sqlc emits *string and no-release artists scan NULL.
+	// The UNION ALL adds joint releases recorded under another artist (ADR 0005).
 	ListWatchlist(ctx context.Context) ([]ListWatchlistRow, error)
 	// Merge statement order and why it never inserts: ADR 0004.
 	// Locks both tags in id order so concurrent merges cannot deadlock; it also

@@ -73,8 +73,12 @@ What a rename becomes when the new name already belongs to a different tag: the 
 _Avoid_: combine, dedupe
 
 **Latest release**:
-The newest release date among an artist's detected new releases, however long ago they were detected, excluding upcoming releases. Guest features and deluxe changes don't count.
+The newest release date among an artist's detected new releases, however long ago they were detected, excluding upcoming releases. Guest features and deluxe changes don't count. A joint release counts for every watched artist on it.
 _Avoid_: last drop, most recent event
+
+**Joint release**:
+One release that belongs to several watched artists. It is a single event with a single alert, recorded under whichever artist was polled first and linked to the others.
+_Avoid_: collab, guest feature (that is an appearance on someone else's release)
 
 **Upcoming release**:
 A detected release whose stored date is still in the future at its own precision. A year-only or month-only date that might already have passed is not upcoming.

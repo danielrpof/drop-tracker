@@ -96,16 +96,28 @@ SELECT w.id AS id, a.id AS artist_id, a.mbid, a.name, a.deezer_id,
 FROM watchlist w
 JOIN artists a ON a.id = w.artist_id
 LEFT JOIN LATERAL (
-    SELECT e.release_date FROM events e
-    WHERE e.artist_id = a.id AND e.event_type = 'new_release'
+    SELECT e.release_date FROM (
+        SELECT own.release_date, own.event_type FROM events own WHERE own.artist_id = a.id
+        UNION ALL
+        SELECT joint.release_date, joint.event_type
+        FROM event_artists ea JOIN events joint ON joint.id = ea.event_id
+        WHERE ea.artist_id = a.id
+    ) e
+    WHERE e.event_type = 'new_release'
       AND e.release_date ~ '^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$'
       AND e.release_date >= '0001'
       AND e.release_date <= left(to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD'), length(e.release_date))
     ORDER BY e.release_date DESC LIMIT 1
 ) latest ON true
 LEFT JOIN LATERAL (
-    SELECT e.release_date FROM events e
-    WHERE e.artist_id = a.id AND e.event_type = 'new_release'
+    SELECT e.release_date FROM (
+        SELECT own.release_date, own.event_type FROM events own WHERE own.artist_id = a.id
+        UNION ALL
+        SELECT joint.release_date, joint.event_type
+        FROM event_artists ea JOIN events joint ON joint.id = ea.event_id
+        WHERE ea.artist_id = a.id
+    ) e
+    WHERE e.event_type = 'new_release'
       AND e.release_date ~ '^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$'
       AND e.release_date >= '0001'
       AND e.release_date > left(to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD'), length(e.release_date))
@@ -139,6 +151,7 @@ type GetWatchlistEntryRow struct {
 // decides "upcoming" at the date's own precision against UTC today; malformed
 // or placeholder dates (e.g. 0000-00-00) are skipped. Plain
 // columns, not aggregates, so sqlc emits *string and no-release artists scan NULL.
+// The UNION ALL adds joint releases recorded under another artist (ADR 0005).
 func (q *Queries) GetWatchlistEntry(ctx context.Context, id int64) (GetWatchlistEntryRow, error) {
 	row := q.db.QueryRow(ctx, getWatchlistEntry, id)
 	var i GetWatchlistEntryRow
@@ -180,16 +193,28 @@ SELECT w.id AS id, a.id AS artist_id, a.mbid, a.name, a.deezer_id,
 FROM watchlist w
 JOIN artists a ON a.id = w.artist_id
 LEFT JOIN LATERAL (
-    SELECT e.release_date FROM events e
-    WHERE e.artist_id = a.id AND e.event_type = 'new_release'
+    SELECT e.release_date FROM (
+        SELECT own.release_date, own.event_type FROM events own WHERE own.artist_id = a.id
+        UNION ALL
+        SELECT joint.release_date, joint.event_type
+        FROM event_artists ea JOIN events joint ON joint.id = ea.event_id
+        WHERE ea.artist_id = a.id
+    ) e
+    WHERE e.event_type = 'new_release'
       AND e.release_date ~ '^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$'
       AND e.release_date >= '0001'
       AND e.release_date <= left(to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD'), length(e.release_date))
     ORDER BY e.release_date DESC LIMIT 1
 ) latest ON true
 LEFT JOIN LATERAL (
-    SELECT e.release_date FROM events e
-    WHERE e.artist_id = a.id AND e.event_type = 'new_release'
+    SELECT e.release_date FROM (
+        SELECT own.release_date, own.event_type FROM events own WHERE own.artist_id = a.id
+        UNION ALL
+        SELECT joint.release_date, joint.event_type
+        FROM event_artists ea JOIN events joint ON joint.id = ea.event_id
+        WHERE ea.artist_id = a.id
+    ) e
+    WHERE e.event_type = 'new_release'
       AND e.release_date ~ '^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$'
       AND e.release_date >= '0001'
       AND e.release_date > left(to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD'), length(e.release_date))
@@ -232,6 +257,7 @@ type ListWatchlistRow struct {
 // decides "upcoming" at the date's own precision against UTC today; malformed
 // or placeholder dates (e.g. 0000-00-00) are skipped. Plain
 // columns, not aggregates, so sqlc emits *string and no-release artists scan NULL.
+// The UNION ALL adds joint releases recorded under another artist (ADR 0005).
 func (q *Queries) ListWatchlist(ctx context.Context) ([]ListWatchlistRow, error) {
 	rows, err := q.db.Query(ctx, listWatchlist)
 	if err != nil {

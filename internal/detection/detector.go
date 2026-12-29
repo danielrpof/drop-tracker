@@ -75,13 +75,25 @@ func New(q sqlc.Querier, recordings RecordingSource, releases ReleaseDetailSourc
 
 // insertEvent calls InsertEvent and reports whether the row was newly inserted.
 // 0 affected rows is not an error -- the (event_type, source, external_id) dedup
-// key already existed (D-20): "already seen", not a failure.
+// key already existed (D-20): "already seen", not a failure. A new_release first
+// recorded under another watched artist is linked to this one too (ADR 0005).
 func (d *Detector) insertEvent(ctx context.Context, params sqlc.InsertEventParams) (newlyDetected bool, err error) {
 	affected, err := d.q.InsertEvent(ctx, params)
 	if err != nil {
 		return false, fmt.Errorf("detection: insert event: %w", err)
 	}
-	return affected > 0, nil
+	if affected > 0 || params.EventType != eventTypeNewRelease {
+		return affected > 0, nil
+	}
+	if err := d.q.LinkEventArtist(ctx, sqlc.LinkEventArtistParams{
+		ArtistID:   params.ArtistID,
+		EventType:  params.EventType,
+		Source:     params.Source,
+		ExternalID: params.ExternalID,
+	}); err != nil {
+		return false, fmt.Errorf("detection: link event artist: %w", err)
+	}
+	return false, nil
 }
 
 // isSeedMode reports whether artistID's first-ever detection cycle for source has
